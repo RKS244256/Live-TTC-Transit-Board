@@ -7,6 +7,7 @@ from datetime import datetime
 import RPi.GPIO as gpio
 
 pins = range(5,12)
+led_queue = [] #Decently bad programming practice but using a global variable for the queue
 def reset_pins():
     for i in pins:
         gpio.setup(pin, gpio.IN)
@@ -53,7 +54,8 @@ async def refresh_schedules():
 
 async def refresh_live_cars():
     while True:
-        active_cars = []
+        global led_queue
+        led_queue.clear()
         time = datetime.now()
         for sn in stations:
             s = stations[sn]
@@ -61,11 +63,16 @@ async def refresh_live_cars():
                 if d.hour == time.hour and d.minute == time.minute and d.month == time.month and d.day == time.day: #Checks to the minute, going any finer would make this stupid
                     if stations[sn].get_ledc() in active_cars: # Currently just appends station name to the list but replace with pins when implemented
                         continue
-                    active_cars.append(stations[sn].get_ledc())
-        print(active_cars)
-        print(time.hour)
-        print(time.minute)
+                    led_queue.append(stations[sn].get_ledc())
         await asyncio.sleep(60)
+
+async def drive_leds():
+    while True:
+        for i in led_queue:
+            led_on(i)
+            reset_pins()
+            await asyncio.sleep(0.000125)
+        await asyncio.sleep(0.0005)
 
 def init():
     #Gets a list of all stations and gids -> We do this everytime in the unlikely event there is a change to line 1. It's worth the 1 extra API call per startup ig
@@ -102,9 +109,7 @@ async def tf():
         print(i)
 
 async def main():
-    try:
-        await asyncio.gather(refresh_schedules(), refresh_live_cars())
-    except:
+    await asyncio.gather(refresh_schedules(), refresh_live_cars(), drive_leds())
         
 
 if __name__ == "__main__":
