@@ -6,18 +6,17 @@ import numpy as np
 from datetime import datetime
 import RPi.GPIO as gpio
 
+gpio.setmode(gpio.BCM)
 pins = range(5,12)
 led_queue = [] #Decently bad programming practice but using a global variable for the queue
 def reset_pins():
     for i in pins:
-        gpio.setup(pin, gpio.IN)
+        gpio.setup(i, gpio.IN)
 def led_on(led):
-    gpio.setup(led[0], gpio.OUT)
-    gpio.setup(led[1], gpio.OUT)
-    gpio.output(led[0], gpio.HIGH)
-    gpio.output(led[1], gpio.LOW)
+    gpio.setup(led[0], gpio.OUT, initial=gpio.HIGH)
+    gpio.setup(led[1], gpio.OUT, initial=gpio.LOW)
 
-apiKey = open("apiKey.txt").read()
+apiKey = open("apiKey.txt").readline()[:-1]
 stations = {}
 leds = {'Finch': [5, 6], 'North York Centre': [6, 5], 'Sheppard-Yonge': [5, 7], 'York Mills': [7, 5], 'Lawrence': [5, 8], 'Eglinton': [8, 5], 'Davisville': [5, 9], 'St Clair': [9, 5], 'Summerhill': [5, 10], 'Rosedale': [10, 5], 'Bloor-Yonge': [5, 11], 'Wellesley': [11, 5], 'College': [6, 7], 'TMU': [7, 6], 'Queen': [6, 8], 'King': [8, 6], 'Union': [6, 9], 'St Andrew': [9, 6], 'Osgoode': [6, 10], 'St Patrick': [10, 6], "Queen's Park": [6, 11], 'Museum': [11, 6], 'St George': [7, 8], 'Spadina': [8, 7], 'Dupont': [7, 9], 'St Clair West': [9, 7], 'Cedarvale': [7, 10], 'Glencairn': [10, 7], 'Lawrence West': [7, 11], 'Yorkdale': [11, 7], 'Wilson': [8, 9], 'Sheppard West': [9, 8], 'Downsview Park': [8, 10], 'Finch West': [10, 8], 'York University': [8, 11], 'Pioneer Village': [11, 8], 'Highway 407': [9, 10], 'Vaughan Metropolitan Centre': [10, 9]} #Hardcoded with BCM pin numbers. If you're using other pins, you have to fix it yourself lol.
 def get_all_gids(): #AHHHHHH So you need all the stop GIDs in order to first of all get every single thing in one API call to save bandwidth FUCKKKKKKKK hence this function
@@ -61,18 +60,22 @@ async def refresh_live_cars():
             s = stations[sn]
             for d in s.dt:
                 if d.hour == time.hour and d.minute == time.minute and d.month == time.month and d.day == time.day: #Checks to the minute, going any finer would make this stupid
-                    if stations[sn].get_ledc() in active_cars: # Currently just appends station name to the list but replace with pins when implemented
+                    if stations[sn].get_ledc() in led_queue: # Currently just appends station name to the list but replace with pins when implemented
                         continue
                     led_queue.append(stations[sn].get_ledc())
+        print(led_queue)
+        print(str(time.hour) + ":" + str(time.minute))
         await asyncio.sleep(60)
 
 async def drive_leds():
     while True:
+        delay = 0.00026
         for i in led_queue:
             led_on(i)
+            await asyncio.sleep(delay)
             reset_pins()
-            await asyncio.sleep(0.000125)
-        await asyncio.sleep(0.0005)
+            await asyncio.sleep(0.000005)
+        await asyncio.sleep(0.0000001)
 
 def init():
     #Gets a list of all stations and gids -> We do this everytime in the unlikely event there is a change to line 1. It's worth the 1 extra API call per startup ig
