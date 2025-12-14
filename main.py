@@ -106,6 +106,7 @@ def init():
                 
         else:
             continue
+    reset_pins()
 
 async def tf():
     for i in stations:
