@@ -1,5 +1,6 @@
 import requests
 from station import station
+from gen_p import gp
 import math
 import asyncio
 import numpy as np
@@ -18,11 +19,11 @@ def led_on(led):
 
 apiKey = open("apiKey.txt").readline()[:-1]
 stations = {}
-leds = {'Finch': [5, 6], 'North York Centre': [6, 5], 'Sheppard-Yonge': [5, 7], 'York Mills': [7, 5], 'Lawrence': [5, 8], 'Eglinton': [8, 5], 'Davisville': [5, 9], 'St Clair': [9, 5], 'Summerhill': [5, 10], 'Rosedale': [10, 5], 'Bloor-Yonge': [5, 11], 'Wellesley': [11, 5], 'College': [6, 7], 'TMU': [7, 6], 'Queen': [6, 8], 'King': [8, 6], 'Union': [6, 9], 'St Andrew': [9, 6], 'Osgoode': [6, 10], 'St Patrick': [10, 6], "Queen's Park": [6, 11], 'Museum': [11, 6], 'St George': [7, 8], 'Spadina': [8, 7], 'Dupont': [7, 9], 'St Clair West': [9, 7], 'Cedarvale': [7, 10], 'Glencairn': [10, 7], 'Lawrence West': [7, 11], 'Yorkdale': [11, 7], 'Wilson': [8, 9], 'Sheppard West': [9, 8], 'Downsview Park': [8, 10], 'Finch West': [10, 8], 'York University': [8, 11], 'Pioneer Village': [11, 8], 'Highway 407': [9, 10], 'Vaughan Metropolitan Centre': [10, 9]} #Hardcoded with BCM pin numbers. If you're using other pins, you have to fix it yourself lol.
+leds = gp()
 def get_all_gids(): #AHHHHHH So you need all the stop GIDs in order to first of all get every single thing in one API call to save bandwidth FUCKKKKKKKK hence this function
     station_gids = []
     for i in stations:
-        station_gids.append([stations[i].get_fid(), stations[i].get_vmcid()])
+        station_gids.append([stations[i].get_d1id(), stations[i].get_d0id()])
     return station_gids
 
 async def refresh_schedules():
@@ -47,7 +48,7 @@ async def refresh_schedules():
             for t in s['itineraries'][0]['schedule_items']: #Digging into json to get to actual arrival times. We can append these to a list.
                 dt.append(datetime.fromtimestamp(t['arrival_time']))
             for i in stations.keys():
-                if stations[i].get_fid() == s['global_stop_id'] or stations[i].get_vmcid() == s['global_stop_id']:
+                if stations[i].get_d1id() == s['global_stop_id'] or stations[i].get_d0id() == s['global_stop_id']:
                     stations[i].set_dt(stations[i].dt + dt)
         await asyncio.sleep(1800) #1800 seconds = 30 minutes
 
@@ -94,13 +95,13 @@ def init():
             if r["direction_id"] == 0: #If 0, Vaughan; if 1, Finch as per the API
                 for s in r["stops"]: #Check if it exists and modify, else create new object and append to dictionary
                     if s["stop_name"] in stations:
-                        stations[s["stop_name"]].set_vmcid(s["global_stop_id"])
+                        stations[s["stop_name"]].set_d0id(s["global_stop_id"])
                         continue
                     stations[s["stop_name"]] = station(None, s["global_stop_id"], [], leds[s["stop_name"]])
             else:
                 for s in r["stops"]:
                     if s["stop_name"] in stations:
-                        stations[s["stop_name"]].set_fid(s["global_stop_id"])
+                        stations[s["stop_name"]].set_d1id(s["global_stop_id"])
                         continue
                     stations[s["stop_name"]] = station(s["global_stop_id"], None, [], leds[s["stop_name"]])
                 

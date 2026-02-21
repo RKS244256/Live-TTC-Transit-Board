@@ -7,7 +7,7 @@ def gp():
     x = min(pins)
     y = min(pins)
 
-    if len(p=ins)*(len(pins)-1) < len(stations):
+    if len(pins)*(len(pins)-1) < len(stations):
         raise ValueError("More stations than pins")
     for i in range(0, len(stations), 2):
         y+=1
